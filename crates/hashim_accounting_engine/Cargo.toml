@@ -1,0 +1,8 @@
+[package]
+edition = "2024"
+name = "hashim_accounting_engine"
+version = "0.1.0"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true

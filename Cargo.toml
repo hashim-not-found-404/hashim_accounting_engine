@@ -1,0 +1,19 @@
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.dependencies]
+interface.path = "crates/interface"
+prelude.path = "crates/prelude"
+
+anyhow = "1.0.105"
+rust_decimal = "1.43.0"
+rust_decimal_macros = "1.40.0"
+serde = { features = ["derive"], version = "1.0.230" }
+
+[profile.dev.package."*"]
+debug = true
+opt-level = 0
+
+[profile.test.package."*"]
+opt-level = 0
