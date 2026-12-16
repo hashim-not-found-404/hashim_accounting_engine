@@ -17,5 +17,6 @@ pub trait Number:
     + Div<Output = Self>
     + Default
     + Deref<Target = f64>
+    + From<f64>
 {
 }

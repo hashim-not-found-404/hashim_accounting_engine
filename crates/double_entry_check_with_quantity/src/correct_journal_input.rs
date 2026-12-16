@@ -348,7 +348,7 @@ where
 
         assign_partition(
             &mut new_double,
-            |single| Num(single.get_inferred_amount().unwrap_or_default()),
+            |single| Num::from(single.get_inferred_amount().unwrap_or_default()),
             |single| {
                 single
                     .get_inferred_is_debit()
@@ -440,7 +440,7 @@ where
         }
 
         let groups = split_to_max(&debit_side, &credit_side, &|s| {
-            Num(s.get_inferred_amount().unwrap_or_default())
+            Num::from(s.get_inferred_amount().unwrap_or_default())
         });
 
         for (debit_group, credit_group) in groups {

@@ -111,7 +111,7 @@ where
             }
         }
 
-        if split_to_max(&debit_side, &credit_side, &|a| Num(a.amount())).len() > 1 {
+        if split_to_max(&debit_side, &credit_side, &|a| Num::from(a.amount())).len() > 1 {
             double.you_need_to_split_the_entry();
         }
 

@@ -8,10 +8,10 @@ use std::ops::Div;
 use std::ops::Mul;
 use std::ops::Sub;
 
-impl Number for Num {}
-
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub(crate) struct Num(pub f64);
+pub(crate) struct Num(f64);
+
+impl Number for Num {}
 
 impl Eq for Num {}
 
@@ -70,5 +70,11 @@ impl Deref for Num {
 
     fn deref(&self) -> &Self::Target {
         &self.0
+    }
+}
+
+impl From<f64> for Num {
+    fn from(value: f64) -> Self {
+        Self(value)
     }
 }

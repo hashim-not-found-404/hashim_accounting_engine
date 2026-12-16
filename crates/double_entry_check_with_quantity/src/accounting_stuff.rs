@@ -238,12 +238,10 @@ pub(crate) fn apply_entry_on_inventory<I>(
     }
 }
 
-fn decrease_inventory_by_manual<I: Inventory>(
-    time_unix: u64,
-    inventory: &mut I,
-    amt: f64,
-    qty: f64,
-) {
+fn decrease_inventory_by_manual<I>(time_unix: u64, inventory: &mut I, amt: f64, qty: f64)
+where
+    I: Inventory,
+{
     let (total_qty, total_amt) = sum_inventory(inventory);
     if total_qty + qty == 0.0 && total_amt + amt == 0.0 {
         inventory.clear();
@@ -257,7 +255,10 @@ fn decrease_inventory_by_manual<I: Inventory>(
     }
 }
 
-pub(crate) fn sum_inventory<I: Inventory>(inventory: &I) -> (f64, f64) {
+pub(crate) fn sum_inventory<I>(inventory: &I) -> (f64, f64)
+where
+    I: Inventory,
+{
     let mut total_qty = 0.0;
     let mut total_amt = 0.0;
     for record in inventory.iter1() {
@@ -267,7 +268,10 @@ pub(crate) fn sum_inventory<I: Inventory>(inventory: &I) -> (f64, f64) {
     (total_qty, total_amt)
 }
 
-fn combine_all_inventory_record_in_one_record<I: Inventory>(inventory: &mut I) {
+fn combine_all_inventory_record_in_one_record<I>(inventory: &mut I)
+where
+    I: Inventory,
+{
     let mut total = InventoryRecord {
         time_unix: 0,
         quantity: 0.0,
@@ -287,7 +291,10 @@ fn combine_all_inventory_record_in_one_record<I: Inventory>(inventory: &mut I) {
     }
 }
 
-pub(crate) fn sort_inventory<I: Inventory>(out_flow_type: OutFlowType, inventory: &mut I) {
+pub(crate) fn sort_inventory<I>(out_flow_type: OutFlowType, inventory: &mut I)
+where
+    I: Inventory,
+{
     match out_flow_type {
         OutFlowType::QuantityEqualAmount
         | OutFlowType::QuantityEqualZero
@@ -318,7 +325,10 @@ pub(crate) fn sort_inventory<I: Inventory>(out_flow_type: OutFlowType, inventory
     }
 }
 
-pub(crate) fn get_amount<I: Inventory>(quantity: f64, inventory: &I) -> f64 {
+pub(crate) fn get_amount<I>(quantity: f64, inventory: &I) -> f64
+where
+    I: Inventory,
+{
     if quantity <= 0.0 {
         return 0.0;
     }
@@ -338,7 +348,10 @@ pub(crate) fn get_amount<I: Inventory>(quantity: f64, inventory: &I) -> f64 {
     accumulator
 }
 
-pub(crate) fn get_quantity<I: Inventory>(amount: f64, inventory: &I) -> f64 {
+pub(crate) fn get_quantity<I>(amount: f64, inventory: &I) -> f64
+where
+    I: Inventory,
+{
     if amount <= 0.0 {
         return 0.0;
     }
@@ -364,7 +377,10 @@ pub(crate) fn get_quantity<I: Inventory>(amount: f64, inventory: &I) -> f64 {
     accumulator
 }
 
-fn decrease_inventory_by_price<I: Inventory>(quantity: f64, inventory: &mut I) {
+fn decrease_inventory_by_price<I>(quantity: f64, inventory: &mut I)
+where
+    I: Inventory,
+{
     let mut remaining = quantity;
     let mut to_remove = 0;
 
