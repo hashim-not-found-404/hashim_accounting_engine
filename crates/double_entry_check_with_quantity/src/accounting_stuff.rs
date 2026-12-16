@@ -10,7 +10,8 @@ amount <  0 && quantity == 0 : rare       : but it cuse to adjust the inventory:
 amount <  0 && quantity <  0 : normal     : this is normal like the outflow to the account
 */
 
-use anyhow::bail;
+use prelude::anyhow::Error;
+use prelude::anyhow::bail;
 use serde::Deserialize;
 use serde::Serialize;
 use std::cmp::Ordering;
@@ -45,7 +46,7 @@ impl OutFlowType {
 }
 
 impl FromStr for OutFlowType {
-    type Err = anyhow::Error;
+    type Err = Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
@@ -81,7 +82,7 @@ impl InFlowType {
 }
 
 impl FromStr for InFlowType {
-    type Err = anyhow::Error;
+    type Err = Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {

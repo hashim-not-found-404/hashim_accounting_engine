@@ -4,5 +4,5 @@ name = "hashim_accounting_engine"
 version = "0.1.0"
 
 [dependencies]
-anyhow.workspace = true
-serde.workspace = true
+prelude.workspace = true
+double_entry_check_with_quantity.workspace = true

@@ -5,6 +5,9 @@ resolver = "3"
 [workspace.dependencies]
 interface.path = "crates/interface"
 prelude.path = "crates/prelude"
+constrained_partition.path = "crates/constrained_partition"
+common_subset_sum.path = "crates/common_subset_sum"
+double_entry_check_with_quantity.path = "crates/double_entry_check_with_quantity"
 
 anyhow = "1.0.105"
 rust_decimal = "1.43.0"

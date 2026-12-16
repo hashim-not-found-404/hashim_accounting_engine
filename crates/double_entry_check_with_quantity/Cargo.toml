@@ -1,0 +1,10 @@
+[package]
+edition = "2024"
+name = "double_entry_check_with_quantity"
+version = "0.1.0"
+
+[dependencies]
+serde.workspace = true
+prelude.workspace = true
+constrained_partition.workspace = true
+common_subset_sum.workspace = true

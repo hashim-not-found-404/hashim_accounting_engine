@@ -9,11 +9,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
+name = "common_subset_sum"
+version = "0.1.0"
+dependencies = [
+ "prelude",
+]
+
+[[package]]
+name = "constrained_partition"
+version = "0.1.0"
+dependencies = [
+ "prelude",
+]
+
+[[package]]
+name = "double_entry_check_with_quantity"
+version = "0.1.0"
+dependencies = [
+ "common_subset_sum",
+ "constrained_partition",
+ "prelude",
+ "serde",
+]
+
+[[package]]
 name = "hashim_accounting_engine"
 version = "0.1.0"
 dependencies = [
- "anyhow",
- "serde",
+ "double_entry_check_with_quantity",
+ "prelude",
 ]
 
 [[package]]
@@ -23,6 +47,10 @@ version = "0.1.0"
 [[package]]
 name = "prelude"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "interface",
+]
 
 [[package]]
 name = "proc-macro2"

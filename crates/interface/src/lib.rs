@@ -1,14 +1,21 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+use std::hash::Hash;
+use std::ops::Add;
+use std::ops::Deref;
+use std::ops::Div;
+use std::ops::Mul;
+use std::ops::Sub;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
+pub trait Number:
+    Copy
+    + Eq
+    + PartialOrd
+    + Ord
+    + Hash
+    + Add<Output = Self>
+    + Sub<Output = Self>
+    + Mul<Output = Self>
+    + Div<Output = Self>
+    + Default
+    + Deref<Target = f64>
+{
 }
