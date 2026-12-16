@@ -10,43 +10,44 @@ use crate::accounting_stuff::is_debit;
 use crate::accounting_stuff::is_decrease_by_price;
 use crate::accounting_stuff::is_inflow;
 use crate::accounting_stuff::sort_inventory;
-use crate::number_type::Num;
 use common_subset_sum::split_to_max;
 use constrained_partition::Side;
 use constrained_partition::assign_partition;
+use prelude::Number;
 use std::collections::HashSet;
 use std::hash::Hash;
 
 pub trait SingleEntry {
+    type N: Number;
     type AccountId: Eq + Hash;
 
     fn get_account_id(&self) -> Self::AccountId;
 
     fn get_from_user_input_is_debit(&self) -> Option<bool>;
     fn get_from_user_input_is_inflow(&self) -> Option<bool>;
-    fn get_from_user_input_quantity(&self) -> Option<f64>;
-    fn get_from_user_input_amount(&self) -> Option<f64>;
+    fn get_from_user_input_quantity(&self) -> Option<Self::N>;
+    fn get_from_user_input_amount(&self) -> Option<Self::N>;
     fn get_from_user_input_inflow_type(&self) -> Option<InFlowType>;
     fn get_from_user_input_outflow_type(&self) -> Option<OutFlowType>;
 
     fn set_user_input_is_debit(&mut self, i: Option<bool>);
     fn set_user_input_is_inflow(&mut self, i: Option<bool>);
-    fn set_user_input_quantity(&mut self, i: Option<f64>);
-    fn set_user_input_amount(&mut self, i: Option<f64>);
+    fn set_user_input_quantity(&mut self, i: Option<Self::N>);
+    fn set_user_input_amount(&mut self, i: Option<Self::N>);
     fn set_user_input_inflow_type(&mut self, i: Option<InFlowType>);
     fn set_user_input_outflow_type(&mut self, i: Option<OutFlowType>);
 
     fn set_inferred_is_debit(&mut self, i: Option<bool>);
     fn set_inferred_is_inflow(&mut self, i: Option<bool>);
-    fn set_inferred_quantity(&mut self, i: Option<f64>);
-    fn set_inferred_amount(&mut self, i: Option<f64>);
+    fn set_inferred_quantity(&mut self, i: Option<Self::N>);
+    fn set_inferred_amount(&mut self, i: Option<Self::N>);
     fn set_inferred_inflow_type(&mut self, i: Option<InFlowType>);
     fn set_inferred_outflow_type(&mut self, i: Option<OutFlowType>);
 
     fn get_inferred_is_debit(&self) -> Option<bool>;
     fn get_inferred_is_inflow(&self) -> Option<bool>;
-    fn get_inferred_quantity(&self) -> Option<f64>;
-    fn get_inferred_amount(&self) -> Option<f64>;
+    fn get_inferred_quantity(&self) -> Option<Self::N>;
+    fn get_inferred_amount(&self) -> Option<Self::N>;
     fn get_inferred_inflow_type(&self) -> Option<InFlowType>;
     fn get_inferred_outflow_type(&self) -> Option<OutFlowType>;
 }
@@ -80,8 +81,8 @@ where
         for single in double.iter_mut() {
             single.set_inferred_is_debit(single.get_from_user_input_is_debit());
             single.set_inferred_is_inflow(single.get_from_user_input_is_inflow());
-            single.set_inferred_quantity(single.get_from_user_input_quantity().map(f64::abs));
-            single.set_inferred_amount(single.get_from_user_input_amount().map(f64::abs));
+            single.set_inferred_quantity(single.get_from_user_input_quantity().map(|a| a.abs()));
+            single.set_inferred_amount(single.get_from_user_input_amount().map(|a| a.abs()));
             single.set_inferred_inflow_type(single.get_from_user_input_inflow_type());
             single.set_inferred_outflow_type(single.get_from_user_input_outflow_type());
         }
@@ -195,16 +196,17 @@ where
     entry.retain(|double| double.is_empty());
 }
 
-fn horizontal_infer_for_amount_from_quantity<C, A, AId>(
+fn horizontal_infer_for_amount_from_quantity<C, A, AId, N>(
     time_unix: u64,
     entry: &mut C,
     mut account_info: A,
 ) where
+    N: Number,
     C: EntryContainer,
     for<'a> C::Double<'a>: DoubleEntry,
-    for<'a> <C::Double<'a> as DoubleEntry>::Single: SingleEntry<AccountId = AId>,
+    for<'a> <C::Double<'a> as DoubleEntry>::Single: SingleEntry<AccountId = AId, N = N>,
     A: AccountInfoProvider<AccountId = AId>,
-    A::Inventory: Inventory,
+    A::Inventory: Inventory<N = N>,
 {
     for double in entry.iter_mut() {
         for single in double.iter_mut() {
@@ -232,7 +234,7 @@ fn horizontal_infer_for_amount_from_quantity<C, A, AId>(
                     InFlowType::QuantityEqualAmount => {
                         single.set_inferred_amount(Some(inferred_quantity));
                     }
-                    InFlowType::QuantityEqualZero => single.set_inferred_quantity(Some(0.0)),
+                    InFlowType::QuantityEqualZero => single.set_inferred_quantity(Some(N::ZERO)),
                 }
             } else {
                 let Some(inferred_outflow_type) = single.get_inferred_outflow_type() else {
@@ -242,7 +244,7 @@ fn horizontal_infer_for_amount_from_quantity<C, A, AId>(
                 let total_quantity_in_inventory = info
                     .inventory
                     .iter1()
-                    .fold(0.0, |total, record| total + record.quantity);
+                    .fold(N::ZERO, |total, record| total + record.quantity);
 
                 inferred_quantity = total_quantity_in_inventory.min(inferred_quantity);
 
@@ -256,7 +258,7 @@ fn horizontal_infer_for_amount_from_quantity<C, A, AId>(
                             let total_amount_in_inventory = info
                                 .inventory
                                 .iter1()
-                                .fold(0.0, |total, record| total + record.amount);
+                                .fold(N::ZERO, |total, record| total + record.amount);
 
                             inferred_amount = total_amount_in_inventory.min(inferred_amount);
 
@@ -267,7 +269,7 @@ fn horizontal_infer_for_amount_from_quantity<C, A, AId>(
                         let total_amount_in_inventory = info
                             .inventory
                             .iter1()
-                            .fold(0.0, |total, record| total + record.amount);
+                            .fold(N::ZERO, |total, record| total + record.amount);
 
                         let inferred_amount = total_amount_in_inventory.min(inferred_quantity);
 
@@ -275,13 +277,13 @@ fn horizontal_infer_for_amount_from_quantity<C, A, AId>(
                         single.set_inferred_amount(Some(inferred_amount));
                     }
                     OutFlowType::QuantityEqualZero => {
-                        single.set_inferred_quantity(Some(0.0));
+                        single.set_inferred_quantity(Some(N::ZERO));
 
                         if let Some(mut inferred_amount) = single.get_inferred_amount() {
                             let total_amount_in_inventory = info
                                 .inventory
                                 .iter1()
-                                .fold(0.0, |total, record| total + record.amount);
+                                .fold(N::ZERO, |total, record| total + record.amount);
 
                             inferred_amount = total_amount_in_inventory.min(inferred_amount);
 
@@ -315,7 +317,7 @@ fn horizontal_infer_for_amount_from_quantity<C, A, AId>(
                     None => false,
                 };
 
-                apply_entry_on_inventory::<A::Inventory>(
+                apply_entry_on_inventory::<A::Inventory, N>(
                     time_unix,
                     amount,
                     quantity,
@@ -348,7 +350,7 @@ where
 
         assign_partition(
             &mut new_double,
-            |single| Num::from(single.get_inferred_amount().unwrap_or_default()),
+            |single| single.get_inferred_amount().unwrap_or_default(),
             |single| {
                 single
                     .get_inferred_is_debit()
@@ -367,15 +369,16 @@ where
     }
 }
 
-fn vertical_infer_for_amount<C>(entry: &mut C)
+fn vertical_infer_for_amount<C, N>(entry: &mut C)
 where
+    N: Number,
     C: EntryContainer,
     for<'a> C::Double<'a>: DoubleEntry,
-    for<'a> <C::Double<'a> as DoubleEntry>::Single: SingleEntry,
+    for<'a> <C::Double<'a> as DoubleEntry>::Single: SingleEntry<N = N>,
 {
     'l1: for double in entry.iter_mut() {
-        let mut total_debit = 0.0;
-        let mut total_credit = 0.0;
+        let mut total_debit = N::ZERO;
+        let mut total_credit = N::ZERO;
 
         let mut idx_for_not_inferred_amount: Option<usize> = None;
 
@@ -440,7 +443,7 @@ where
         }
 
         let groups = split_to_max(&debit_side, &credit_side, &|s| {
-            Num::from(s.get_inferred_amount().unwrap_or_default())
+            s.get_inferred_amount().unwrap_or_default()
         });
 
         for (debit_group, credit_group) in groups {
@@ -487,16 +490,17 @@ where
     }
 }
 
-fn horizontal_infer_for_quantity_from_amount<C, A, AId>(
+fn horizontal_infer_for_quantity_from_amount<C, A, AId, N>(
     time_unix: u64,
     entry: &mut C,
     mut account_info: A,
 ) where
+    N: Number,
     C: EntryContainer,
     for<'a> C::Double<'a>: DoubleEntry,
-    for<'a> <C::Double<'a> as DoubleEntry>::Single: SingleEntry<AccountId = AId>,
+    for<'a> <C::Double<'a> as DoubleEntry>::Single: SingleEntry<AccountId = AId, N = N>,
     A: AccountInfoProvider<AccountId = AId>,
-    A::Inventory: Inventory,
+    A::Inventory: Inventory<N = N>,
 {
     for double in entry.iter_mut() {
         for single in double.iter_mut() {
@@ -522,7 +526,7 @@ fn horizontal_infer_for_quantity_from_amount<C, A, AId>(
                 match inflow_type {
                     InFlowType::Manual => {}
                     InFlowType::QuantityEqualAmount => single.set_inferred_quantity(Some(amount)),
-                    InFlowType::QuantityEqualZero => single.set_inferred_quantity(Some(0.0)),
+                    InFlowType::QuantityEqualZero => single.set_inferred_quantity(Some(N::ZERO)),
                 }
             } else {
                 let Some(outflow_type) = single.get_inferred_outflow_type() else {
@@ -532,7 +536,7 @@ fn horizontal_infer_for_quantity_from_amount<C, A, AId>(
                 let total_amount_in_inventory = info
                     .inventory
                     .iter1()
-                    .fold(0.0, |total, record| total + record.amount);
+                    .fold(N::ZERO, |total, record| total + record.amount);
 
                 let inferred_amount = total_amount_in_inventory.min(amount);
 
@@ -546,12 +550,12 @@ fn horizontal_infer_for_quantity_from_amount<C, A, AId>(
                         let total_quantity_in_inventory = info
                             .inventory
                             .iter1()
-                            .fold(0.0, |total, record| total + record.quantity);
+                            .fold(N::ZERO, |total, record| total + record.quantity);
 
                         let total_amount_in_inventory = info
                             .inventory
                             .iter1()
-                            .fold(0.0, |total, record| total + record.amount);
+                            .fold(N::ZERO, |total, record| total + record.amount);
 
                         let inferred_quantity = total_quantity_in_inventory
                             .min(total_amount_in_inventory)
@@ -560,7 +564,7 @@ fn horizontal_infer_for_quantity_from_amount<C, A, AId>(
                         single.set_inferred_quantity(Some(inferred_quantity));
                         single.set_inferred_amount(Some(inferred_quantity));
                     }
-                    OutFlowType::QuantityEqualZero => single.set_inferred_quantity(Some(0.0)),
+                    OutFlowType::QuantityEqualZero => single.set_inferred_quantity(Some(N::ZERO)),
                     OutFlowType::Wac
                     | OutFlowType::Fifo
                     | OutFlowType::Lifo
@@ -581,7 +585,7 @@ fn horizontal_infer_for_quantity_from_amount<C, A, AId>(
                     None => false,
                 };
 
-                apply_entry_on_inventory::<A::Inventory>(
+                apply_entry_on_inventory::<A::Inventory, N>(
                     time_unix,
                     amount,
                     quantity,
@@ -594,13 +598,14 @@ fn horizontal_infer_for_quantity_from_amount<C, A, AId>(
     }
 }
 
-pub fn correct_the_input<C, A, AId>(time_unix: u64, entry: &mut C, account_info: &A)
+pub fn correct_the_input<C, A, AId, N>(time_unix: u64, entry: &mut C, account_info: &A)
 where
+    N: Number,
     C: EntryContainer + Clone,
     for<'a> C::Double<'a>: DoubleEntry + Clone,
-    for<'a> <C::Double<'a> as DoubleEntry>::Single: SingleEntry<AccountId = AId> + Clone,
+    for<'a> <C::Double<'a> as DoubleEntry>::Single: SingleEntry<AccountId = AId, N = N> + Clone,
     A: AccountInfoProvider<AccountId = AId> + Clone,
-    A::Inventory: Inventory,
+    A::Inventory: Inventory<N = N>,
 {
     reset_all_inferred_values(entry);
     vertical_correct_to_remove_empty_double_entry(entry);

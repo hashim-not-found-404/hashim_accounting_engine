@@ -9,12 +9,14 @@ use crate::accounting_stuff::is_decrease_by_price;
 use crate::accounting_stuff::is_inflow;
 use crate::accounting_stuff::sort_inventory;
 use crate::accounting_stuff::sum_inventory;
-use crate::number_type::Num;
 use common_subset_sum::split_to_max;
+use prelude::Number;
 use std::collections::HashSet;
 use std::hash::Hash;
 
 pub trait SingleEntryError {
+    type N: Number;
+
     fn is_there_error(&self) -> bool;
 
     fn quantity_and_amount_are_zero(&mut self);
@@ -24,17 +26,19 @@ pub trait SingleEntryError {
     fn the_quantity_should_be_positive(&mut self);
     fn quantity_not_equal_amount(&mut self);
     fn quantity_not_equal_zero(&mut self);
-    fn insufficient_quantity_in_inventory(&mut self, total_quantity: f64);
-    fn amount_mismatch(&mut self, expected_amount: f64);
-    fn insufficient_amount_in_inventory(&mut self, total_amount: f64);
+    fn insufficient_quantity_in_inventory(&mut self, total_quantity: Self::N);
+    fn amount_mismatch(&mut self, expected_amount: Self::N);
+    fn insufficient_amount_in_inventory(&mut self, total_amount: Self::N);
 }
 
 pub trait DoubleEntryError {
+    type N: Number;
+
     fn is_there_error(&self) -> bool;
 
     fn entry_is_empty(&mut self);
     fn you_need_to_split_the_entry(&mut self);
-    fn debit_not_equal_credit(&mut self, total_debit: f64, total_credit: f64);
+    fn debit_not_equal_credit(&mut self, total_debit: Self::N, total_credit: Self::N);
 }
 
 pub trait EntryContainerError {
@@ -44,12 +48,13 @@ pub trait EntryContainerError {
 }
 
 pub trait SingleEntry {
+    type N: Number;
     type AccountId: Eq + Hash;
 
     fn account_id(&self) -> Self::AccountId;
     fn is_debit(&self) -> bool;
-    fn quantity(&self) -> f64;
-    fn amount(&self) -> f64;
+    fn quantity(&self) -> Self::N;
+    fn amount(&self) -> Self::N;
     fn inflow_type(&self) -> InFlowType;
     fn outflow_type(&self) -> OutFlowType;
 }
@@ -62,11 +67,12 @@ pub trait AccountInfoProvider {
     fn get_or_create_inventory(&mut self, id: &Self::AccountId) -> &mut Self::Inventory;
 }
 
-pub fn state_less_check_for_entry<'a, C>(entry: &'a mut C)
+pub fn state_less_check_for_entry<'a, C, N>(entry: &'a mut C)
 where
+    N: Number,
     C: EntryContainer + EntryContainerError + 'a,
-    C::Double<'a>: DoubleEntry + DoubleEntryError,
-    <C::Double<'a> as DoubleEntry>::Single: SingleEntry + SingleEntryError + Clone,
+    C::Double<'a>: DoubleEntry + DoubleEntryError<N = N>,
+    <C::Double<'a> as DoubleEntry>::Single: SingleEntry<N = N> + SingleEntryError + Clone,
 {
     if entry.is_empty() {
         entry.container_is_empty();
@@ -81,8 +87,8 @@ where
 
         let mut seen_accounts = HashSet::with_capacity(double.len());
 
-        let mut total_debit = 0.0;
-        let mut total_credit = 0.0;
+        let mut total_debit = N::ZERO;
+        let mut total_credit = N::ZERO;
 
         let mut debit_side = Vec::new();
         let mut credit_side = Vec::new();
@@ -92,13 +98,13 @@ where
                 single.duplicate_account_in_entry();
             }
 
-            if single.amount() == 0.0 && single.quantity() == 0.0 {
+            if single.amount() == N::ZERO && single.quantity() == N::ZERO {
                 single.quantity_and_amount_are_zero();
             }
-            if single.amount() < 0.0 {
+            if single.amount() < N::ZERO {
                 single.the_amount_should_be_positive();
             }
-            if single.quantity() < 0.0 {
+            if single.quantity() < N::ZERO {
                 single.the_quantity_should_be_positive();
             }
 
@@ -111,7 +117,7 @@ where
             }
         }
 
-        if split_to_max(&debit_side, &credit_side, &|a| Num::from(a.amount())).len() > 1 {
+        if split_to_max(&debit_side, &credit_side, &|a| a.amount()).len() > 1 {
             double.you_need_to_split_the_entry();
         }
 
@@ -121,15 +127,19 @@ where
     }
 }
 
-pub fn state_full_check_for_entry<'a, C, A>(time_unix: u64, entry: &'a mut C, account_info: &mut A)
-where
+pub fn state_full_check_for_entry<'a, C, A, N>(
+    time_unix: u64,
+    entry: &'a mut C,
+    account_info: &mut A,
+) where
+    N: Number,
     C: EntryContainer + EntryContainerError + 'a,
-    C::Double<'a>: DoubleEntry + DoubleEntryError,
-    <C::Double<'a> as DoubleEntry>::Single: SingleEntry + SingleEntryError,
+    C::Double<'a>: DoubleEntry + DoubleEntryError<N = N>,
+    <C::Double<'a> as DoubleEntry>::Single: SingleEntry<N = N> + SingleEntryError<N = N>,
     A: AccountInfoProvider<
         AccountId = <<C::Double<'a> as DoubleEntry>::Single as SingleEntry>::AccountId,
     >,
-    A::Inventory: Inventory,
+    A::Inventory: Inventory<N = N>,
 {
     for double in entry.iter_mut() {
         for single in double.iter_mut() {
@@ -160,17 +170,17 @@ where
                         }
                     }
                     InFlowType::QuantityEqualZero => {
-                        if qty != 0.0 {
+                        if qty != N::ZERO {
                             single.quantity_not_equal_zero();
                         }
                     }
                 }
             } else {
                 let (total_qty, total_amt) = sum_inventory(inventory);
-                if total_amt + amt < 0.0 {
+                if total_amt + amt < N::ZERO {
                     single.insufficient_amount_in_inventory(total_amt);
                 }
-                if total_qty + qty < 0.0 {
+                if total_qty + qty < N::ZERO {
                     single.insufficient_quantity_in_inventory(total_qty);
                 }
 
@@ -194,7 +204,7 @@ where
                         }
                     }
                     OutFlowType::QuantityEqualZero => {
-                        if qty != 0.0 {
+                        if qty != N::ZERO {
                             single.quantity_not_equal_zero();
                         }
                     }
@@ -202,7 +212,7 @@ where
             }
 
             if !single.is_there_error() {
-                apply_entry_on_inventory::<A::Inventory>(
+                apply_entry_on_inventory::<A::Inventory, N>(
                     time_unix,
                     single.amount(),
                     single.quantity(),

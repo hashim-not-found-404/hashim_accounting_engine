@@ -10,6 +10,7 @@ amount <  0 && quantity == 0 : rare       : but it cuse to adjust the inventory:
 amount <  0 && quantity <  0 : normal     : this is normal like the outflow to the account
 */
 
+use prelude::Number;
 use prelude::anyhow::Error;
 use prelude::anyhow::bail;
 use serde::Deserialize;
@@ -101,10 +102,13 @@ pub enum Nature {
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
-pub struct InventoryRecord {
+pub struct InventoryRecord<N>
+where
+    N: Number,
+{
     pub time_unix: u64,
-    pub quantity: f64,
-    pub amount: f64,
+    pub quantity: N,
+    pub amount: N,
 }
 
 pub trait DoubleEntry {
@@ -164,18 +168,19 @@ pub trait EntryContainer {
 }
 
 pub trait Inventory {
-    fn push(&mut self, record: InventoryRecord);
+    type N: Number;
+    fn push(&mut self, record: InventoryRecord<Self::N>);
     fn clear(&mut self);
     fn is_empty(&self) -> bool;
-    fn iter1(&self) -> impl Iterator<Item = &InventoryRecord>;
-    fn iter_mut1(&mut self) -> impl Iterator<Item = &mut InventoryRecord>;
+    fn iter1(&self) -> impl Iterator<Item = &InventoryRecord<Self::N>>;
+    fn iter_mut1(&mut self) -> impl Iterator<Item = &mut InventoryRecord<Self::N>>;
     fn sort_by1<F>(&mut self, compare: F)
     where
-        F: FnMut(&InventoryRecord, &InventoryRecord) -> Ordering;
+        F: FnMut(&InventoryRecord<Self::N>, &InventoryRecord<Self::N>) -> Ordering;
     fn retain<F>(&mut self, f: F)
     where
-        F: FnMut(&InventoryRecord) -> bool;
-    fn pop(&mut self) -> Option<InventoryRecord>;
+        F: FnMut(&InventoryRecord<Self::N>) -> bool;
+    fn pop(&mut self) -> Option<InventoryRecord<Self::N>>;
 }
 
 pub(crate) fn is_debit(is_debit_nature: bool, is_inflow: bool) -> bool {
@@ -186,7 +191,10 @@ pub(crate) fn is_inflow(is_debit_nature: bool, is_debit_state: bool) -> bool {
     is_debit_nature == is_debit_state
 }
 
-fn price(amount: f64, quantity: f64) -> f64 {
+fn price<N>(amount: N, quantity: N) -> N
+where
+    N: Number,
+{
     amount / quantity
 }
 
@@ -203,15 +211,16 @@ pub(crate) fn is_decrease_by_price(out_flow_type: OutFlowType) -> bool {
     }
 }
 
-pub(crate) fn apply_entry_on_inventory<I>(
+pub(crate) fn apply_entry_on_inventory<I, N>(
     time_unix: u64,
-    amount: f64,
-    quantity: f64,
+    amount: N,
+    quantity: N,
     is_inflow: bool,
     is_decrease_by_price: bool,
     inventory: &mut I,
 ) where
-    I: Inventory,
+    N: Number,
+    I: Inventory<N = N>,
 {
     let (amt, qty) = if is_inflow {
         (amount.abs(), quantity.abs())
@@ -219,15 +228,15 @@ pub(crate) fn apply_entry_on_inventory<I>(
         (-amount.abs(), -quantity.abs())
     };
 
-    if amt > 0.0 && qty > 0.0 {
+    if amt > N::ZERO && qty > N::ZERO {
         inventory.push(InventoryRecord {
             time_unix,
             quantity,
             amount,
         });
-    } else if (amt == 0.0) != (qty == 0.0) {
+    } else if (amt == N::ZERO) != (qty == N::ZERO) {
         decrease_inventory_by_manual(time_unix, inventory, amt, qty);
-    } else if amt < 0.0 && qty < 0.0 {
+    } else if amt < N::ZERO && qty < N::ZERO {
         if is_decrease_by_price {
             decrease_inventory_by_price(quantity, inventory);
         } else {
@@ -238,12 +247,13 @@ pub(crate) fn apply_entry_on_inventory<I>(
     }
 }
 
-fn decrease_inventory_by_manual<I>(time_unix: u64, inventory: &mut I, amt: f64, qty: f64)
+fn decrease_inventory_by_manual<I, N>(time_unix: u64, inventory: &mut I, amt: N, qty: N)
 where
-    I: Inventory,
+    N: Number,
+    I: Inventory<N = N>,
 {
     let (total_qty, total_amt) = sum_inventory(inventory);
-    if total_qty + qty == 0.0 && total_amt + amt == 0.0 {
+    if total_qty + qty == N::ZERO && total_amt + amt == N::ZERO {
         inventory.clear();
     } else {
         inventory.clear();
@@ -255,12 +265,13 @@ where
     }
 }
 
-pub(crate) fn sum_inventory<I>(inventory: &I) -> (f64, f64)
+pub(crate) fn sum_inventory<I, N>(inventory: &I) -> (N, N)
 where
-    I: Inventory,
+    N: Number,
+    I: Inventory<N = N>,
 {
-    let mut total_qty = 0.0;
-    let mut total_amt = 0.0;
+    let mut total_qty = N::ZERO;
+    let mut total_amt = N::ZERO;
     for record in inventory.iter1() {
         total_qty += record.quantity;
         total_amt += record.amount;
@@ -268,14 +279,15 @@ where
     (total_qty, total_amt)
 }
 
-fn combine_all_inventory_record_in_one_record<I>(inventory: &mut I)
+fn combine_all_inventory_record_in_one_record<I, N>(inventory: &mut I)
 where
-    I: Inventory,
+    N: Number,
+    I: Inventory<N = N>,
 {
     let mut total = InventoryRecord {
         time_unix: 0,
-        quantity: 0.0,
-        amount: 0.0,
+        quantity: N::ZERO,
+        amount: N::ZERO,
     };
 
     for record in inventory.iter1() {
@@ -286,14 +298,15 @@ where
         }
     }
     inventory.clear();
-    if !(total.quantity == 0.0 && total.amount == 0.0) {
+    if !(total.quantity == N::ZERO && total.amount == N::ZERO) {
         inventory.push(total);
     }
 }
 
-pub(crate) fn sort_inventory<I>(out_flow_type: OutFlowType, inventory: &mut I)
+pub(crate) fn sort_inventory<I, N>(out_flow_type: OutFlowType, inventory: &mut I)
 where
-    I: Inventory,
+    N: Number,
+    I: Inventory<N = N>,
 {
     match out_flow_type {
         OutFlowType::QuantityEqualAmount
@@ -325,16 +338,17 @@ where
     }
 }
 
-pub(crate) fn get_amount<I>(quantity: f64, inventory: &I) -> f64
+pub(crate) fn get_amount<I, N>(quantity: N, inventory: &I) -> N
 where
-    I: Inventory,
+    N: Number,
+    I: Inventory<N = N>,
 {
-    if quantity <= 0.0 {
-        return 0.0;
+    if quantity <= N::ZERO {
+        return N::ZERO;
     }
 
     let mut remaining = quantity;
-    let mut accumulator = 0.0;
+    let mut accumulator = N::ZERO;
 
     for record in inventory.iter1() {
         if record.quantity <= remaining {
@@ -348,23 +362,24 @@ where
     accumulator
 }
 
-pub(crate) fn get_quantity<I>(amount: f64, inventory: &I) -> f64
+pub(crate) fn get_quantity<I, N>(amount: N, inventory: &I) -> N
 where
-    I: Inventory,
+    N: Number,
+    I: Inventory<N = N>,
 {
-    if amount <= 0.0 {
-        return 0.0;
+    if amount <= N::ZERO {
+        return N::ZERO;
     }
 
     let mut remaining = amount;
-    let mut accumulator = 0.0;
+    let mut accumulator = N::ZERO;
 
     for record in inventory.iter1() {
         if record.amount <= remaining {
             remaining -= record.amount;
             accumulator += record.quantity;
         } else {
-            if record.quantity == 0.0 {
+            if record.quantity == N::ZERO {
             } else {
                 let price = record.amount / record.quantity;
                 accumulator += remaining / price;
@@ -377,9 +392,10 @@ where
     accumulator
 }
 
-fn decrease_inventory_by_price<I>(quantity: f64, inventory: &mut I)
+fn decrease_inventory_by_price<I, N>(quantity: N, inventory: &mut I)
 where
-    I: Inventory,
+    N: Number,
+    I: Inventory<N = N>,
 {
     let mut remaining = quantity;
     let mut to_remove = 0;
